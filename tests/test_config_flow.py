@@ -18,6 +18,7 @@ from custom_components.confluo.api import (
 )
 from custom_components.confluo.const import (
     CONF_ACCESS_TOKEN,
+    CONF_DEFAULT_ROOM,
     CONF_EMIT_EVENTS,
     CONF_HOMESERVER_URL,
     CONF_SCAN_INTERVAL,
@@ -146,7 +147,11 @@ async def test_options_flow(hass: HomeAssistant) -> None:
 
     result2 = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {CONF_SCAN_INTERVAL: 60, CONF_EMIT_EVENTS: False},
+        {CONF_SCAN_INTERVAL: 60, CONF_EMIT_EVENTS: False, CONF_DEFAULT_ROOM: "Family Group"},
     )
     assert result2["type"] is FlowResultType.CREATE_ENTRY
-    assert result2["data"] == {CONF_SCAN_INTERVAL: 60, CONF_EMIT_EVENTS: False}
+    assert result2["data"] == {
+        CONF_SCAN_INTERVAL: 60,
+        CONF_EMIT_EVENTS: False,
+        CONF_DEFAULT_ROOM: "Family Group",
+    }

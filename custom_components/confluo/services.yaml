@@ -1,6 +1,6 @@
 send_message:
   name: Send message
-  description: Send a message to a Matrix room or bridged chat (WhatsApp, Telegram, Signal, Instagram, Discord, etc.) via Confluo.
+  description: Send a text message, file, or camera snapshot to a Matrix room or bridged chat (WhatsApp, Telegram, Signal, Instagram, Discord, etc.) via Confluo.
   fields:
     room_id:
       name: Room ID
@@ -22,8 +22,7 @@ send_message:
         text:
     message:
       name: Message
-      description: Plain-text message body to send.
-      required: true
+      description: Plain-text message body (or caption when sending a file/snapshot).
       example: "Front door was left open."
       selector:
         text:
@@ -43,9 +42,142 @@ send_message:
           options:
             - m.text
             - m.notice
+    media_path:
+      name: Media file path
+      description: Local file path allowed by Home Assistant (e.g. /media/snapshot.jpg) to upload and send as an image/file attachment.
+      example: "/media/front_door.jpg"
+      selector:
+        text:
+    camera_entity_id:
+      name: Camera entity
+      description: Home Assistant camera entity to capture a live snapshot from and send to the chat.
+      example: "camera.front_door"
+      selector:
+        entity:
+          domain: camera
+    filename:
+      name: Attachment filename
+      description: Optional filename override for uploaded media or camera snapshots.
+      example: "front_door.jpg"
+      selector:
+        text:
     config_entry_id:
       name: Confluo account
       description: Config entry ID to use when multiple Confluo accounts are configured.
+      selector:
+        text:
+
+reply_message:
+  name: Reply to message
+  description: Send a quoted reply to a specific event in a Confluo chat.
+  fields:
+    room_id:
+      name: Room ID
+      description: Matrix room ID. Optional if room_name is provided.
+      selector:
+        text:
+    room_name:
+      name: Room name
+      description: Exact display name of the chat.
+      selector:
+        text:
+    network:
+      name: Network
+      description: Optional network filter when matching by room_name.
+      selector:
+        text:
+    event_id:
+      name: Event ID
+      description: Matrix event ID to reply to (for example from a confluo_message_received event).
+      required: true
+      example: "$abc123"
+      selector:
+        text:
+    message:
+      name: Message
+      description: Reply text body.
+      required: true
+      example: "Done, gate opened."
+      selector:
+        text:
+          multiline: true
+    formatted_message:
+      name: Formatted HTML message
+      description: Optional HTML body alongside the plain-text fallback.
+      selector:
+        text:
+          multiline: true
+    msgtype:
+      name: Message type
+      default: "m.text"
+      selector:
+        select:
+          options:
+            - m.text
+            - m.notice
+    config_entry_id:
+      name: Confluo account
+      selector:
+        text:
+
+react:
+  name: React to message
+  description: Add an emoji reaction (such as ✅) to a specific message event.
+  fields:
+    room_id:
+      name: Room ID
+      selector:
+        text:
+    room_name:
+      name: Room name
+      selector:
+        text:
+    network:
+      name: Network
+      selector:
+        text:
+    event_id:
+      name: Event ID
+      description: Matrix event ID to react to.
+      required: true
+      example: "$abc123"
+      selector:
+        text:
+    emoji:
+      name: Emoji
+      description: Emoji reaction to add.
+      required: true
+      example: "✅"
+      selector:
+        text:
+    config_entry_id:
+      name: Confluo account
+      selector:
+        text:
+
+mark_read:
+  name: Mark room as read
+  description: Send a Matrix read receipt for a specific event or the latest synced message in a room.
+  fields:
+    room_id:
+      name: Room ID
+      selector:
+        text:
+    room_name:
+      name: Room name
+      selector:
+        text:
+    network:
+      name: Network
+      selector:
+        text:
+    event_id:
+      name: Event ID
+      description: Optional event ID to mark as read. Defaults to the latest synced message in the room.
+      selector:
+        text:
+    config_entry_id:
+      name: Confluo account
       selector:
         text:
 

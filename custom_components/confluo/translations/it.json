@@ -52,7 +52,8 @@
         "title": "Opzioni Confluo",
         "data": {
           "scan_interval": "Intervallo di sincronizzazione (secondi)",
-          "emit_events": "Emetti eventi confluo_message_received ai nuovi messaggi"
+          "emit_events": "Emetti eventi confluo_message_received ai nuovi messaggi",
+          "default_room": "Chat predefinita per l'entità notify (room ID o nome esatto)"
         }
       }
     }
@@ -61,6 +62,11 @@
     "binary_sensor": {
       "backend_connected": {
         "name": "Backend connesso"
+      }
+    },
+    "notify": {
+      "notify": {
+        "name": "Notifica"
       }
     },
     "sensor": {
@@ -72,6 +78,9 @@
       },
       "active_bridges": {
         "name": "Bridge attivi"
+      },
+      "last_message": {
+        "name": "Ultimo messaggio"
       }
     }
   }

@@ -102,3 +102,54 @@ async def test_send_message() -> None:
                 formatted_body="<b>Hello!</b>",
             )
             assert event_id == "$ev1"
+
+
+async def test_reply_react_mark_read_and_media() -> None:
+    async with aiohttp.ClientSession() as session:
+        client = ConfluoClient(session, BASE, access_token="syt_tok")
+        with aioresponses() as mocked:
+            mocked.put(
+                re.compile(
+                    r"^https://matrix\.example\.com/_matrix/client/v3/rooms/(!abc:example\.com|%21abc%3Aexample\.com)/send/m\.room\.message/"
+                ),
+                payload={"event_id": "$rep1"},
+            )
+            mocked.put(
+                re.compile(
+                    r"^https://matrix\.example\.com/_matrix/client/v3/rooms/(!abc:example\.com|%21abc%3Aexample\.com)/send/m\.reaction/"
+                ),
+                payload={"event_id": "$react1"},
+            )
+            mocked.post(
+                re.compile(
+                    r"^https://matrix\.example\.com/_matrix/client/v3/rooms/(!abc:example\.com|%21abc%3Aexample\.com)/receipt/m\.read/"
+                ),
+                payload={},
+            )
+            mocked.post(
+                re.compile(r"^https://matrix\.example\.com/_matrix/media/v3/upload"),
+                payload={"content_uri": "mxc://example.com/media123"},
+            )
+            mocked.put(
+                re.compile(
+                    r"^https://matrix\.example\.com/_matrix/client/v3/rooms/(!abc:example\.com|%21abc%3Aexample\.com)/send/m\.room\.message/"
+                ),
+                payload={"event_id": "$img1"},
+            )
+
+            assert await client.async_reply_message("!abc:example.com", "$orig", "Done") == "$rep1"
+            assert await client.async_react("!abc:example.com", "$orig", "✅") == "$react1"
+            await client.async_mark_read("!abc:example.com", "$orig")
+            mxc = await client.async_upload_media(
+                b"\xff\xd8\xff", content_type="image/jpeg", filename="snap.jpg"
+            )
+            assert mxc == "mxc://example.com/media123"
+            ev = await client.async_send_media(
+                "!abc:example.com",
+                mxc,
+                filename="snap.jpg",
+                content_type="image/jpeg",
+                size=3,
+                caption="Front door",
+            )
+            assert ev == "$img1"

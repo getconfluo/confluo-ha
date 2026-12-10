@@ -8,6 +8,7 @@ DOMAIN = "confluo"
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
+    Platform.NOTIFY,
     Platform.SENSOR,
 ]
 
@@ -18,6 +19,7 @@ CONF_DEVICE_ID = "device_id"
 CONF_VERIFY_SSL = "verify_ssl"
 CONF_SCAN_INTERVAL = "scan_interval"
 CONF_EMIT_EVENTS = "emit_events"
+CONF_DEFAULT_ROOM = "default_room"
 
 DEFAULT_HOMESERVER_URL = "http://local-confluo-synapse:8008"
 DEFAULT_VERIFY_SSL = True
@@ -27,6 +29,9 @@ DEFAULT_EMIT_EVENTS = True
 EVENT_MESSAGE_RECEIVED = "confluo_message_received"
 
 SERVICE_SEND_MESSAGE = "send_message"
+SERVICE_REPLY_MESSAGE = "reply_message"
+SERVICE_REACT = "react"
+SERVICE_MARK_READ = "mark_read"
 SERVICE_LIST_ROOMS = "list_rooms"
 
 ATTR_ROOM_ID = "room_id"
@@ -35,6 +40,11 @@ ATTR_NETWORK = "network"
 ATTR_MESSAGE = "message"
 ATTR_FORMATTED_MESSAGE = "formatted_message"
 ATTR_MSGTYPE = "msgtype"
+ATTR_MEDIA_PATH = "media_path"
+ATTR_CAMERA_ENTITY_ID = "camera_entity_id"
+ATTR_FILENAME = "filename"
+ATTR_EVENT_ID = "event_id"
+ATTR_EMOJI = "emoji"
 ATTR_ONLY_UNREAD = "only_unread"
 ATTR_INCLUDE_BOTS = "include_bots"
 ATTR_CONFIG_ENTRY_ID = "config_entry_id"

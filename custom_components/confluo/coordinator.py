@@ -21,6 +21,7 @@ from .api import (
     detect_network,
 )
 from .const import (
+    CONF_DEFAULT_ROOM,
     CONF_EMIT_EVENTS,
     CONF_SCAN_INTERVAL,
     CONF_USER_ID,
@@ -46,6 +47,7 @@ class ConfluoData:
     unread_by_network: dict[str, int] = field(default_factory=dict)
     detected_bridges: list[str] = field(default_factory=list)
     active_rooms_count: int = 0
+    last_message: dict[str, Any] | None = None
 
 
 class ConfluoCoordinator(DataUpdateCoordinator[ConfluoData]):
@@ -74,10 +76,15 @@ class ConfluoCoordinator(DataUpdateCoordinator[ConfluoData]):
         self._sliding_sync_supported: bool = False
         self._versions_checked: bool = False
         self._initial_sync_done: bool = False
+        self._last_message: dict[str, Any] | None = None
 
     @property
     def emit_events(self) -> bool:
         return bool(self.config_entry.options.get(CONF_EMIT_EVENTS, DEFAULT_EMIT_EVENTS))
+
+    @property
+    def default_room(self) -> str:
+        return str(self.config_entry.options.get(CONF_DEFAULT_ROOM, "") or "").strip()
 
     def _merge_room_update(self, room_id: str, room_data: dict[str, Any]) -> RoomSummary:
         room = self._rooms.get(room_id)
@@ -113,8 +120,10 @@ class ConfluoCoordinator(DataUpdateCoordinator[ConfluoData]):
                     elif membership in ("leave", "ban"):
                         room.members.discard(str(state_key))
             elif ev_type == "m.room.message" and isinstance(content.get("body"), str):
+                room.last_event_id = str(ev.get("event_id") or "") or room.last_event_id
                 room.last_sender = str(ev.get("sender") or "")
                 room.last_message = content["body"]
+                room.last_ts = int(ev.get("origin_server_ts") or 0)
 
         # Fallback name from the other DM member if the room has no explicit name.
         if room.name == room_id:
@@ -163,6 +172,7 @@ class ConfluoCoordinator(DataUpdateCoordinator[ConfluoData]):
             unread_by_network=dict(sorted(unread_by_network.items())),
             detected_bridges=sorted(bridges),
             active_rooms_count=active_rooms,
+            last_message=self._last_message,
         )
 
     async def _async_update_data(self) -> ConfluoData:
@@ -186,27 +196,31 @@ class ConfluoCoordinator(DataUpdateCoordinator[ConfluoData]):
         for room_id, room_data in sync_res.room_updates.items():
             self._merge_room_update(room_id, room_data)
 
-        if self._initial_sync_done and self.emit_events:
-            for msg in sync_res.messages:
-                if msg.sender == self.user_id:
-                    continue
-                room = self._rooms.get(msg.room_id)
-                self.hass.bus.async_fire(
-                    EVENT_MESSAGE_RECEIVED,
-                    {
-                        "config_entry_id": self.config_entry.entry_id,
-                        "room_id": msg.room_id,
-                        "room_name": room.name if room else msg.room_id,
-                        "network": room.network if room else "matrix",
-                        "is_bridge_bot": room.is_bridge_bot if room else False,
-                        "event_id": msg.event_id,
-                        "sender": msg.sender,
-                        "body": msg.body,
-                        "msgtype": msg.msgtype,
-                        "origin_server_ts": msg.origin_server_ts,
-                    },
-                )
-        else:
+        for msg in sync_res.messages:
+            if msg.sender == self.user_id:
+                continue
+            room = self._rooms.get(msg.room_id)
+            payload = {
+                "config_entry_id": self.config_entry.entry_id,
+                "room_id": msg.room_id,
+                "room_name": room.name if room else msg.room_id,
+                "network": room.network if room else "matrix",
+                "is_bridge_bot": room.is_bridge_bot if room else False,
+                "event_id": msg.event_id,
+                "sender": msg.sender,
+                "body": msg.body,
+                "msgtype": msg.msgtype,
+                "origin_server_ts": msg.origin_server_ts,
+            }
+            if not payload["is_bridge_bot"] and (
+                self._last_message is None
+                or msg.origin_server_ts >= self._last_message.get("origin_server_ts", 0)
+            ):
+                self._last_message = payload
+            if self._initial_sync_done and self.emit_events:
+                self.hass.bus.async_fire(EVENT_MESSAGE_RECEIVED, payload)
+
+        if not self._initial_sync_done:
             self._initial_sync_done = True
 
         return self._build_snapshot()

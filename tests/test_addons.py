@@ -17,6 +17,8 @@ ADDON_DIRS = [
     "confluo_bridge_meta",
     "confluo_bridge_instagram",
     "confluo_bridge_discord",
+    "confluo_custom_bridge",
+    "confluo_ai_bot",
     "confluo_ntfy",
 ]
 
@@ -136,3 +138,30 @@ def test_mautrix_bootstrap_patches_config(monkeypatch) -> None:
     assert '"confluo.local": user' in patched
     assert "enabled: true" in patched
     assert "confluo.local: as_token:abc123" in patched
+
+
+def test_custom_bridge_and_ai_bot_bootstraps(tmp_path: Path) -> None:
+    cb_mod = _load_module(
+        "custom_bridge_bootstrap",
+        REPO_ROOT / "confluo_custom_bridge" / "bootstrap.py",
+    )
+    reg_path = tmp_path / "registration.yaml"
+    reg1 = cb_mod.ensure_registration(reg_path, "local-confluo-custom-bridge")
+    assert "url: http://local-confluo-custom-bridge:29340" in reg1
+    assert "@subitobot:.*" in reg1
+    reg2 = cb_mod.ensure_registration(reg_path, "local-confluo-custom-bridge")
+    assert reg2 == reg1
+
+    ai_mod = _load_module("ai_bot_bootstrap", REPO_ROOT / "confluo_ai_bot" / "bootstrap.py")
+    env = ai_mod.build_env(
+        {"claude_bot_password": "pw", "anthropic_api_key": "sk-test"},
+        {
+            "homeserver_url": "http://local-confluo-synapse:8008",
+            "admin_mxid": "@alice:confluo.local",
+        },
+        base_env={},
+    )
+    assert env["MATRIX_HOMESERVER"] == "http://local-confluo-synapse:8008"
+    assert env["ALLOWED_USERS"] == "@alice:confluo.local"
+    assert env["CLAUDE_BOT_PASSWORD"] == "pw"
+    assert env["ANTHROPIC_API_KEY"] == "sk-test"

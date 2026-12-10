@@ -1,0 +1,59 @@
+name: "Confluo AI Assistants"
+version: "0.2.0"
+slug: confluo_ai_bot
+description: Matrix AI assistant bots (@claudebot, @chatgptbot, @grokbot, @musebot) for Confluo.
+url: https://github.com/baldarn/confluo-ha/tree/main/confluo_ai_bot
+arch:
+  - aarch64
+  - amd64
+init: false
+map:
+  - share:ro
+options:
+  homeserver_url: ""
+  allowed_users: ""
+  bot_system_prompt: ""
+  bot_max_turns: 100
+  log_level: "INFO"
+  claude_bot_user: "claudebot"
+  claude_bot_password: ""
+  anthropic_api_key: ""
+  claude_model: ""
+  chatgpt_bot_user: "chatgptbot"
+  chatgpt_bot_password: ""
+  openai_api_key: ""
+  chatgpt_model: ""
+  chatgpt_base_url: ""
+  grok_bot_user: "grokbot"
+  grok_bot_password: ""
+  xai_api_key: ""
+  grok_model: ""
+  muse_bot_user: "musebot"
+  muse_bot_password: ""
+  muse_model: ""
+  muse_base_url: ""
+  muse_api_key: ""
+schema:
+  homeserver_url: url?
+  allowed_users: str?
+  bot_system_prompt: str?
+  bot_max_turns: int(1,500)
+  log_level: list(DEBUG|INFO|WARNING|ERROR)
+  claude_bot_user: str?
+  claude_bot_password: password?
+  anthropic_api_key: password?
+  claude_model: str?
+  chatgpt_bot_user: str?
+  chatgpt_bot_password: password?
+  openai_api_key: password?
+  chatgpt_model: str?
+  chatgpt_base_url: url?
+  grok_bot_user: str?
+  grok_bot_password: password?
+  xai_api_key: password?
+  grok_model: str?
+  muse_bot_user: str?
+  muse_bot_password: password?
+  muse_model: str?
+  muse_base_url: url?
+  muse_api_key: password?

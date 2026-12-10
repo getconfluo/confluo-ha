@@ -52,7 +52,8 @@
         "title": "Confluo options",
         "data": {
           "scan_interval": "Sync interval (seconds)",
-          "emit_events": "Fire confluo_message_received events on new messages"
+          "emit_events": "Fire confluo_message_received events on new messages",
+          "default_room": "Default room for notify entity (room ID or exact room name)"
         }
       }
     }
@@ -61,6 +62,11 @@
     "binary_sensor": {
       "backend_connected": {
         "name": "Backend connected"
+      }
+    },
+    "notify": {
+      "notify": {
+        "name": "Notify"
       }
     },
     "sensor": {
@@ -72,6 +78,9 @@
       },
       "active_bridges": {
         "name": "Active bridges"
+      },
+      "last_message": {
+        "name": "Last message"
       }
     }
   }

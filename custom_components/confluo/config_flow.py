@@ -15,6 +15,7 @@ import voluptuous as vol
 from .api import ConfluoApiError, ConfluoAuthError, ConfluoClient, ConfluoConnectionError
 from .const import (
     CONF_ACCESS_TOKEN,
+    CONF_DEFAULT_ROOM,
     CONF_DEVICE_ID,
     CONF_EMIT_EVENTS,
     CONF_HOMESERVER_URL,
@@ -257,7 +258,9 @@ class ConfluoOptionsFlow(OptionsFlow):
         user_input: dict[str, Any] | None = None,
     ) -> ConfigFlowResult:
         if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
+            data = dict(user_input)
+            data.setdefault(CONF_DEFAULT_ROOM, "")
+            return self.async_create_entry(title="", data=data)
 
         opts = self.config_entry.options
         schema = vol.Schema(
@@ -270,6 +273,10 @@ class ConfluoOptionsFlow(OptionsFlow):
                     CONF_EMIT_EVENTS,
                     default=bool(opts.get(CONF_EMIT_EVENTS, DEFAULT_EMIT_EVENTS)),
                 ): bool,
+                vol.Optional(
+                    CONF_DEFAULT_ROOM,
+                    description={"suggested_value": str(opts.get(CONF_DEFAULT_ROOM, "") or "")},
+                ): str,
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema)

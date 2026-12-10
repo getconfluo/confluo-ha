@@ -8,6 +8,11 @@
         }
       }
     },
+    "notify": {
+      "notify": {
+        "default": "mdi:message-arrow-right"
+      }
+    },
     "sensor": {
       "unread_messages": {
         "default": "mdi:message-badge"
@@ -17,12 +22,24 @@
       },
       "active_bridges": {
         "default": "mdi:bridge"
+      },
+      "last_message": {
+        "default": "mdi:message-text"
       }
     }
   },
   "services": {
     "send_message": {
       "service": "mdi:send"
+    },
+    "reply_message": {
+      "service": "mdi:reply"
+    },
+    "react": {
+      "service": "mdi:emoticon-happy-outline"
+    },
+    "mark_read": {
+      "service": "mdi:check-all"
     },
     "list_rooms": {
       "service": "mdi:format-list-bulleted"

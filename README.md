@@ -20,6 +20,8 @@ Run the [Confluo](https://github.com/baldarn/confluo) self-hosted Matrix backend
    - **Confluo Bridge: Messenger** (`confluo_bridge_meta`)
    - **Confluo Bridge: Instagram** (`confluo_bridge_instagram`)
    - **Confluo Bridge: Discord** (`confluo_bridge_discord`)
+   - **Confluo Bridge: Custom Portals** (`confluo_custom_bridge`) — Subito.it, Vinted, eBay, Wallapop, Airbnb
+   - **Confluo AI Assistants** (`confluo_ai_bot`) — `@claudebot`, `@chatgptbot`, `@grokbot`, `@musebot`
    - **Confluo ntfy Push** (`confluo_ntfy`) — optional UnifiedPush + Matrix push gateway
 4. Start each bridge add-on once so it writes its Matrix registration into `/share/confluo/appservices/`, then **restart Confluo Synapse** to load the newly registered bridges.
 5. Open the **Confluo** app, sign in to your homeserver, and pair each bridge from **Add Account & Bridges**.
@@ -34,22 +36,44 @@ Run the [Confluo](https://github.com/baldarn/confluo) self-hosted Matrix backend
 
 - `binary_sensor.<account>_backend_connected` — diagnostic connectivity sensor with `sliding_sync_supported` and `detected_bridges` attributes.
 - `sensor.<account>_unread_messages` — total unread messages across all non-bot chats, with `by_network`, `highlights`, and `rooms_with_unread` attributes.
+- `sensor.<account>_unread_<network>` — per-network unread message sensors created automatically for each detected bridge (e.g. `unread_whatsapp`, `unread_telegram`, `unread_subito`).
+- `sensor.<account>_last_message` — preview and metadata (`room_id`, `room_name`, `network`, `sender`, `event_id`) of the latest incoming message.
 - `sensor.<account>_active_rooms` — count of joined chats (excluding bridge management bots).
 - `sensor.<account>_active_bridges` — count of detected bridged networks (`bridges` attribute).
+- `notify.<account>_notify` — native Home Assistant `notify` entity targeting the default room configured in integration options.
 
 ### Actions
 
-Send a message to any Matrix or bridged chat (WhatsApp, Telegram, Signal, etc.):
+Send a text message, file (`media_path`), or live camera snapshot (`camera_entity_id`) to any Matrix or bridged chat:
 
 ```yaml
 action: confluo.send_message
 data:
   room_name: "Family Group"
   network: whatsapp
-  message: "The front door has been open for 5 minutes."
+  camera_entity_id: camera.front_door
+  message: "Motion detected at the front door."
 ```
 
-You can also target a room directly with `room_id` or list available rooms with `confluo.list_rooms`:
+React to or reply to an incoming message (for example to acknowledge a chat command):
+
+```yaml
+action: confluo.react
+data:
+  room_id: "{{ trigger.event.data.room_id }}"
+  event_id: "{{ trigger.event.data.event_id }}"
+  emoji: "✅"
+```
+
+```yaml
+action: confluo.reply_message
+data:
+  room_id: "{{ trigger.event.data.room_id }}"
+  event_id: "{{ trigger.event.data.event_id }}"
+  message: "Gate opened."
+```
+
+Mark a room as read (`confluo.mark_read`) or list available rooms (`confluo.list_rooms`):
 
 ```yaml
 action: confluo.list_rooms

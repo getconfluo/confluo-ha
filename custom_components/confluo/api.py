@@ -90,8 +90,10 @@ class RoomSummary:
     unread_count: int = 0
     highlight_count: int = 0
     members: set[str] = field(default_factory=set)
+    last_event_id: str | None = None
     last_sender: str | None = None
     last_message: str | None = None
+    last_ts: int = 0
 
 
 @dataclass(slots=True)
@@ -319,6 +321,154 @@ class ConfluoClient:
             content["format"] = "org.matrix.custom.html"
             content["formatted_body"] = formatted_body
 
+        encoded_room = quote(room_id, safe="")
+        data = await self._request(
+            "PUT",
+            f"/_matrix/client/v3/rooms/{encoded_room}/send/m.room.message/{txn_id}",
+            json_body=content,
+        )
+        return str(data.get("event_id") or "")
+
+    async def async_reply_message(
+        self,
+        room_id: str,
+        reply_to_event_id: str,
+        body: str,
+        *,
+        msgtype: str = "m.text",
+        formatted_body: str | None = None,
+    ) -> str:
+        """Send a reply to a specific event in a Matrix room."""
+        txn_id = uuid.uuid4().hex
+        content: dict[str, Any] = {
+            "msgtype": msgtype,
+            "body": body,
+            "m.relates_to": {
+                "m.in_reply_to": {"event_id": reply_to_event_id},
+            },
+        }
+        if formatted_body:
+            content["format"] = "org.matrix.custom.html"
+            content["formatted_body"] = formatted_body
+
+        encoded_room = quote(room_id, safe="")
+        data = await self._request(
+            "PUT",
+            f"/_matrix/client/v3/rooms/{encoded_room}/send/m.room.message/{txn_id}",
+            json_body=content,
+        )
+        return str(data.get("event_id") or "")
+
+    async def async_react(self, room_id: str, event_id: str, emoji: str) -> str:
+        """Send an emoji reaction (m.annotation) to a specific event."""
+        txn_id = uuid.uuid4().hex
+        encoded_room = quote(room_id, safe="")
+        data = await self._request(
+            "PUT",
+            f"/_matrix/client/v3/rooms/{encoded_room}/send/m.reaction/{txn_id}",
+            json_body={
+                "m.relates_to": {
+                    "rel_type": "m.annotation",
+                    "event_id": event_id,
+                    "key": emoji,
+                }
+            },
+        )
+        return str(data.get("event_id") or "")
+
+    async def async_mark_read(self, room_id: str, event_id: str) -> None:
+        """Send a Matrix m.read receipt for an event in a room."""
+        encoded_room = quote(room_id, safe="")
+        encoded_event = quote(event_id, safe="")
+        await self._request(
+            "POST",
+            f"/_matrix/client/v3/rooms/{encoded_room}/receipt/m.read/{encoded_event}",
+            json_body={},
+        )
+
+    async def async_upload_media(
+        self,
+        payload: bytes,
+        *,
+        content_type: str,
+        filename: str,
+        timeout: int = 60,
+    ) -> str:
+        """Upload raw bytes to the Matrix content repository and return an mxc:// URI."""
+        if not self._access_token:
+            raise ConfluoAuthError("Missing Matrix access token")
+        url = f"{self._base_url}/_matrix/media/v3/upload"
+        headers = {
+            "Authorization": f"Bearer {self._access_token}",
+            "Content-Type": content_type,
+            "Accept": "application/json",
+        }
+        try:
+            async with self._session.post(
+                url,
+                params={"filename": filename},
+                data=payload,
+                headers=headers,
+                ssl=self._verify_ssl,
+                timeout=aiohttp.ClientTimeout(total=timeout),
+            ) as resp:
+                text = await resp.text()
+                try:
+                    data = json.loads(text) if text else {}
+                except json.JSONDecodeError:
+                    data = {"error": text}
+                if not isinstance(data, dict):
+                    raise ConfluoApiError("Unexpected non-object Matrix upload response")
+                if resp.status in (401, 403):
+                    errcode = data.get("errcode", "")
+                    if resp.status == 401 or errcode in ("M_UNKNOWN_TOKEN", "M_FORBIDDEN"):
+                        raise ConfluoAuthError(data.get("error") or f"HTTP {resp.status}")
+                if resp.status >= 400:
+                    raise ConfluoApiError(
+                        data.get("error") or f"Matrix upload error HTTP {resp.status}"
+                    )
+                content_uri = data.get("content_uri")
+                if not content_uri:
+                    raise ConfluoApiError("Matrix upload response missing content_uri")
+                return str(content_uri)
+        except (ConfluoAuthError, ConfluoApiError):
+            raise
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise ConfluoConnectionError(
+                f"Failed to upload media to {self._base_url}: {err}"
+            ) from err
+
+    async def async_send_media(
+        self,
+        room_id: str,
+        mxc_url: str,
+        *,
+        filename: str,
+        content_type: str,
+        size: int,
+        caption: str | None = None,
+    ) -> str:
+        """Send an uploaded media attachment (image, video, audio, or file) to a room."""
+        if content_type.startswith("image/"):
+            msgtype = "m.image"
+        elif content_type.startswith("video/"):
+            msgtype = "m.video"
+        elif content_type.startswith("audio/"):
+            msgtype = "m.audio"
+        else:
+            msgtype = "m.file"
+
+        txn_id = uuid.uuid4().hex
+        content: dict[str, Any] = {
+            "msgtype": msgtype,
+            "body": caption or filename,
+            "filename": filename,
+            "url": mxc_url,
+            "info": {
+                "mimetype": content_type,
+                "size": size,
+            },
+        }
         encoded_room = quote(room_id, safe="")
         data = await self._request(
             "PUT",

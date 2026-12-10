@@ -1,0 +1,70 @@
+configuration:
+  homeserver_url:
+    name: Synapse URL (optional)
+    description: Override Synapse homeserver URL. Leave blank to auto-discover Confluo Synapse.
+  allowed_users:
+    name: Allowed Matrix users
+    description: Comma-separated Matrix IDs allowed to talk to the AI bots. Defaults to the Confluo Synapse admin user.
+  bot_system_prompt:
+    name: System prompt (optional)
+    description: Shared system prompt applied to all enabled AI bots.
+  bot_max_turns:
+    name: Max conversation turns
+    description: Maximum in-memory turns retained per room before older turns are trimmed.
+  log_level:
+    name: Log level
+    description: Logging verbosity for the AI bot process.
+  claude_bot_user:
+    name: Claude bot username
+    description: Matrix localpart for Claude (default claudebot).
+  claude_bot_password:
+    name: Claude bot password
+    description: Matrix password for the Claude bot user.
+  anthropic_api_key:
+    name: Anthropic API key
+    description: API key for Anthropic Claude.
+  claude_model:
+    name: Claude model
+    description: Optional Claude model override.
+  chatgpt_bot_user:
+    name: ChatGPT bot username
+    description: Matrix localpart for ChatGPT (default chatgptbot).
+  chatgpt_bot_password:
+    name: ChatGPT bot password
+    description: Matrix password for the ChatGPT bot user.
+  openai_api_key:
+    name: OpenAI API key
+    description: API key for OpenAI.
+  chatgpt_model:
+    name: ChatGPT model
+    description: Optional OpenAI model override.
+  chatgpt_base_url:
+    name: ChatGPT base URL
+    description: Optional custom OpenAI-compatible base URL.
+  grok_bot_user:
+    name: Grok bot username
+    description: Matrix localpart for Grok (default grokbot).
+  grok_bot_password:
+    name: Grok bot password
+    description: Matrix password for the Grok bot user.
+  xai_api_key:
+    name: xAI API key
+    description: API key for xAI Grok.
+  grok_model:
+    name: Grok model
+    description: Optional Grok model override.
+  muse_bot_user:
+    name: Muse bot username
+    description: Matrix localpart for Muse (default musebot).
+  muse_bot_password:
+    name: Muse bot password
+    description: Matrix password for the Muse bot user.
+  muse_model:
+    name: Muse model
+    description: Local Ollama or OpenAI-compatible model name.
+  muse_base_url:
+    name: Muse base URL
+    description: Base URL of your local Ollama or OpenAI-compatible endpoint.
+  muse_api_key:
+    name: Muse API key (optional)
+    description: Optional bearer token for the Muse endpoint.
