@@ -1,0 +1,212 @@
+"""DataUpdateCoordinator for the Confluo backend."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import timedelta
+import logging
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+
+from .api import (
+    ConfluoApiError,
+    ConfluoAuthError,
+    ConfluoClient,
+    ConfluoConnectionError,
+    RoomSummary,
+    detect_network,
+)
+from .const import (
+    CONF_EMIT_EVENTS,
+    CONF_SCAN_INTERVAL,
+    CONF_USER_ID,
+    DEFAULT_EMIT_EVENTS,
+    DEFAULT_SCAN_INTERVAL,
+    DOMAIN,
+    EVENT_MESSAGE_RECEIVED,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+
+@dataclass(slots=True)
+class ConfluoData:
+    """Snapshot of the Confluo backend state exposed to entities and services."""
+
+    connected: bool
+    sliding_sync_supported: bool
+    user_id: str
+    rooms: dict[str, RoomSummary] = field(default_factory=dict)
+    total_unread: int = 0
+    total_highlights: int = 0
+    unread_by_network: dict[str, int] = field(default_factory=dict)
+    detected_bridges: list[str] = field(default_factory=list)
+    active_rooms_count: int = 0
+
+
+class ConfluoCoordinator(DataUpdateCoordinator[ConfluoData]):
+    """Coordinate incremental Matrix sync with the Confluo homeserver."""
+
+    config_entry: ConfigEntry
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: ConfigEntry,
+        client: ConfluoClient,
+    ) -> None:
+        scan_interval = int(entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL))
+        super().__init__(
+            hass,
+            _LOGGER,
+            config_entry=entry,
+            name=f"{DOMAIN}_{entry.entry_id}",
+            update_interval=timedelta(seconds=scan_interval),
+        )
+        self.client = client
+        self.user_id: str = str(entry.data[CONF_USER_ID])
+        self._next_batch: str | None = None
+        self._rooms: dict[str, RoomSummary] = {}
+        self._sliding_sync_supported: bool = False
+        self._versions_checked: bool = False
+        self._initial_sync_done: bool = False
+
+    @property
+    def emit_events(self) -> bool:
+        return bool(self.config_entry.options.get(CONF_EMIT_EVENTS, DEFAULT_EMIT_EVENTS))
+
+    def _merge_room_update(self, room_id: str, room_data: dict[str, Any]) -> RoomSummary:
+        room = self._rooms.get(room_id)
+        if room is None:
+            room = RoomSummary(room_id=room_id, name=room_id)
+            self._rooms[room_id] = room
+
+        summary = room_data.get("summary") or {}
+        for hero in summary.get("m.heroes") or []:
+            if isinstance(hero, str) and hero:
+                room.members.add(hero)
+
+        state_events = (room_data.get("state") or {}).get("events") or []
+        timeline_events = (room_data.get("timeline") or {}).get("events") or []
+
+        for ev in (*state_events, *timeline_events):
+            ev_type = ev.get("type")
+            content = ev.get("content") or {}
+            if ev_type == "m.room.name" and content.get("name"):
+                room.name = str(content["name"])
+            elif (
+                ev_type == "m.room.canonical_alias"
+                and room.name == room_id
+                and content.get("alias")
+            ):
+                room.name = str(content["alias"])
+            elif ev_type == "m.room.member":
+                state_key = ev.get("state_key")
+                membership = content.get("membership")
+                if state_key:
+                    if membership in ("join", "invite"):
+                        room.members.add(str(state_key))
+                    elif membership in ("leave", "ban"):
+                        room.members.discard(str(state_key))
+            elif ev_type == "m.room.message" and isinstance(content.get("body"), str):
+                room.last_sender = str(ev.get("sender") or "")
+                room.last_message = content["body"]
+
+        # Fallback name from the other DM member if the room has no explicit name.
+        if room.name == room_id:
+            others = sorted(m for m in room.members if m != self.user_id)
+            if others:
+                room.name = others[0]
+
+        unread = room_data.get("unread_notifications") or {}
+        if "notification_count" in unread:
+            room.unread_count = int(unread.get("notification_count") or 0)
+        if "highlight_count" in unread:
+            room.highlight_count = int(unread.get("highlight_count") or 0)
+
+        network, is_bot = detect_network(room.members, self.user_id)
+        room.network = network
+        room.is_bridge_bot = is_bot
+        return room
+
+    def _build_snapshot(self) -> ConfluoData:
+        total_unread = 0
+        total_highlights = 0
+        unread_by_network: dict[str, int] = {}
+        bridges: set[str] = set()
+        active_rooms = 0
+
+        for room in self._rooms.values():
+            if room.network != "matrix":
+                bridges.add(room.network)
+            if room.is_bridge_bot:
+                continue
+            active_rooms += 1
+            total_unread += room.unread_count
+            total_highlights += room.highlight_count
+            if room.unread_count > 0:
+                unread_by_network[room.network] = (
+                    unread_by_network.get(room.network, 0) + room.unread_count
+                )
+
+        return ConfluoData(
+            connected=True,
+            sliding_sync_supported=self._sliding_sync_supported,
+            user_id=self.user_id,
+            rooms=dict(self._rooms),
+            total_unread=total_unread,
+            total_highlights=total_highlights,
+            unread_by_network=dict(sorted(unread_by_network.items())),
+            detected_bridges=sorted(bridges),
+            active_rooms_count=active_rooms,
+        )
+
+    async def _async_update_data(self) -> ConfluoData:
+        try:
+            if not self._versions_checked:
+                versions = await self.client.async_server_versions()
+                self._sliding_sync_supported = versions.sliding_sync_supported
+                self._versions_checked = True
+
+            sync_res = await self.client.async_sync(since=self._next_batch, timeout_ms=0)
+        except ConfluoAuthError as err:
+            raise ConfigEntryAuthFailed(f"Confluo authentication failed: {err}") from err
+        except (ConfluoConnectionError, ConfluoApiError) as err:
+            raise UpdateFailed(f"Error communicating with Confluo backend: {err}") from err
+
+        self._next_batch = sync_res.next_batch
+
+        for room_id in sync_res.left_rooms:
+            self._rooms.pop(room_id, None)
+
+        for room_id, room_data in sync_res.room_updates.items():
+            self._merge_room_update(room_id, room_data)
+
+        if self._initial_sync_done and self.emit_events:
+            for msg in sync_res.messages:
+                if msg.sender == self.user_id:
+                    continue
+                room = self._rooms.get(msg.room_id)
+                self.hass.bus.async_fire(
+                    EVENT_MESSAGE_RECEIVED,
+                    {
+                        "config_entry_id": self.config_entry.entry_id,
+                        "room_id": msg.room_id,
+                        "room_name": room.name if room else msg.room_id,
+                        "network": room.network if room else "matrix",
+                        "is_bridge_bot": room.is_bridge_bot if room else False,
+                        "event_id": msg.event_id,
+                        "sender": msg.sender,
+                        "body": msg.body,
+                        "msgtype": msg.msgtype,
+                        "origin_server_ts": msg.origin_server_ts,
+                    },
+                )
+        else:
+            self._initial_sync_done = True
+
+        return self._build_snapshot()

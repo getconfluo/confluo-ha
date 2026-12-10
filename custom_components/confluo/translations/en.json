@@ -1,0 +1,78 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Confluo backend",
+        "description": "Enter your Confluo Matrix homeserver URL and sign in with either username + password or an existing access token.",
+        "data": {
+          "homeserver_url": "Homeserver URL",
+          "username": "Username",
+          "password": "Password",
+          "access_token": "Access token (optional)",
+          "verify_ssl": "Verify SSL certificate"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate Confluo",
+        "description": "Your access token for {user_id} on {homeserver_url} is no longer valid. Sign in again or paste a fresh access token.",
+        "data": {
+          "username": "Username",
+          "password": "Password",
+          "access_token": "Access token (optional)"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure Confluo backend",
+        "description": "Update the homeserver URL, SSL verification, or credentials.",
+        "data": {
+          "homeserver_url": "Homeserver URL",
+          "username": "Username (optional)",
+          "password": "Password (optional)",
+          "access_token": "Access token (optional)",
+          "verify_ssl": "Verify SSL certificate"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not reach the Confluo Matrix homeserver.",
+      "invalid_auth": "Invalid username, password, or access token.",
+      "missing_credentials": "Enter either username and password, or an access token.",
+      "wrong_account": "Signed in with a different Matrix account than the one configured.",
+      "unknown": "Unexpected error."
+    },
+    "abort": {
+      "already_configured": "This Confluo account is already configured.",
+      "reauth_successful": "Re-authentication succeeded.",
+      "reconfigure_successful": "Configuration updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Confluo options",
+        "data": {
+          "scan_interval": "Sync interval (seconds)",
+          "emit_events": "Fire confluo_message_received events on new messages"
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "backend_connected": {
+        "name": "Backend connected"
+      }
+    },
+    "sensor": {
+      "unread_messages": {
+        "name": "Unread messages"
+      },
+      "active_rooms": {
+        "name": "Active rooms"
+      },
+      "active_bridges": {
+        "name": "Active bridges"
+      }
+    }
+  }
+}

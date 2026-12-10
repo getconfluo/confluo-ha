@@ -1,0 +1,34 @@
+configuration:
+  server_name:
+    name: Matrix server name
+    description: The Matrix domain for your homeserver (cannot be changed after initial creation).
+  admin_user:
+    name: Admin username
+    description: Localpart of the initial Matrix admin user created on first start.
+  admin_password:
+    name: Admin password
+    description: Password for the initial admin user (only used on first start).
+  enable_federation:
+    name: Enable federation
+    description: Allow federation with other Matrix homeservers (disabled by default for private use).
+  max_upload_size:
+    name: Max upload size
+    description: Maximum media upload size accepted by Synapse (e.g. 100M).
+  database_type:
+    name: Database backend
+    description: Use built-in SQLite (recommended for quick setup) or an external PostgreSQL server.
+  postgres_host:
+    name: PostgreSQL host
+    description: Hostname of the PostgreSQL server (only used when database_type is postgres).
+  postgres_port:
+    name: PostgreSQL port
+    description: Port of the PostgreSQL server.
+  postgres_user:
+    name: PostgreSQL user
+    description: Username for PostgreSQL.
+  postgres_password:
+    name: PostgreSQL password
+    description: Password for PostgreSQL.
+  postgres_db:
+    name: PostgreSQL database
+    description: Database name in PostgreSQL.

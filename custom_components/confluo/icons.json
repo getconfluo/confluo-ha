@@ -1,0 +1,31 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "backend_connected": {
+        "default": "mdi:server-network",
+        "state": {
+          "off": "mdi:server-network-off"
+        }
+      }
+    },
+    "sensor": {
+      "unread_messages": {
+        "default": "mdi:message-badge"
+      },
+      "active_rooms": {
+        "default": "mdi:forum"
+      },
+      "active_bridges": {
+        "default": "mdi:bridge"
+      }
+    }
+  },
+  "services": {
+    "send_message": {
+      "service": "mdi:send"
+    },
+    "list_rooms": {
+      "service": "mdi:format-list-bulleted"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+configuration:
+  homeserver_url:
+    name: Synapse URL (optional)
+    description: Override the Synapse homeserver URL. Leave blank to auto-discover Confluo Synapse.
+  domain:
+    name: Matrix domain (optional)
+    description: Override the Matrix server domain. Leave blank to auto-discover Confluo Synapse.
+  admin_mxid:
+    name: Admin Matrix ID (optional)
+    description: Matrix user ID granted bridge admin permissions (e.g. @admin:confluo.local).

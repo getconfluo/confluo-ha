@@ -1,0 +1,21 @@
+name: Confluo ntfy Push
+version: "0.1.0"
+slug: confluo_ntfy
+description: UnifiedPush server and Matrix push gateway (ntfy) for instant Confluo notifications without Google Play Services.
+url: https://github.com/baldarn/confluo-ha/tree/main/confluo_ntfy
+arch:
+  - aarch64
+  - amd64
+init: false
+ports:
+  80/tcp: 8090
+ports_description:
+  80/tcp: ntfy HTTP endpoint (UnifiedPush & Matrix push gateway)
+options:
+  base_url: "https://ntfy.example.com"
+  behind_proxy: true
+  cache_duration: "12h"
+schema:
+  base_url: url
+  behind_proxy: bool
+  cache_duration: str

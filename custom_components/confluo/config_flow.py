@@ -1,0 +1,275 @@
+"""Config and options flow for the Confluo integration."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+import logging
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
+from homeassistant.core import callback
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+import voluptuous as vol
+
+from .api import ConfluoApiError, ConfluoAuthError, ConfluoClient, ConfluoConnectionError
+from .const import (
+    CONF_ACCESS_TOKEN,
+    CONF_DEVICE_ID,
+    CONF_EMIT_EVENTS,
+    CONF_HOMESERVER_URL,
+    CONF_SCAN_INTERVAL,
+    CONF_USER_ID,
+    CONF_VERIFY_SSL,
+    DEFAULT_EMIT_EVENTS,
+    DEFAULT_HOMESERVER_URL,
+    DEFAULT_SCAN_INTERVAL,
+    DEFAULT_VERIFY_SSL,
+    DOMAIN,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+
+def _normalize_url(url: str) -> str:
+    cleaned = url.strip().rstrip("/")
+    if not cleaned.startswith(("http://", "https://")):
+        cleaned = f"https://{cleaned}"
+    return cleaned
+
+
+class ConfluoConfigFlow(ConfigFlow, domain=DOMAIN):
+    """Handle a config flow for Confluo."""
+
+    VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        return ConfluoOptionsFlow()
+
+    async def _async_authenticate(
+        self,
+        *,
+        homeserver_url: str,
+        username: str,
+        password: str,
+        access_token: str,
+        verify_ssl: bool,
+    ) -> tuple[dict[str, Any] | None, dict[str, str]]:
+        errors: dict[str, str] = {}
+        url = _normalize_url(homeserver_url)
+        session = async_get_clientsession(self.hass, verify_ssl=verify_ssl)
+        client = ConfluoClient(session, url, verify_ssl=verify_ssl)
+
+        try:
+            await client.async_server_versions()
+            if access_token:
+                client.set_access_token(access_token)
+                user_id = await client.async_whoami()
+                data = {
+                    CONF_HOMESERVER_URL: url,
+                    CONF_USER_ID: user_id,
+                    CONF_ACCESS_TOKEN: access_token,
+                    CONF_DEVICE_ID: "",
+                    CONF_VERIFY_SSL: verify_ssl,
+                }
+            elif username and password:
+                login = await client.async_login(username, password)
+                data = {
+                    CONF_HOMESERVER_URL: url,
+                    CONF_USER_ID: login.user_id,
+                    CONF_ACCESS_TOKEN: login.access_token,
+                    CONF_DEVICE_ID: login.device_id,
+                    CONF_VERIFY_SSL: verify_ssl,
+                }
+            else:
+                errors["base"] = "missing_credentials"
+                return None, errors
+        except ConfluoAuthError:
+            errors["base"] = "invalid_auth"
+            return None, errors
+        except ConfluoConnectionError:
+            errors["base"] = "cannot_connect"
+            return None, errors
+        except ConfluoApiError:
+            errors["base"] = "cannot_connect"
+            return None, errors
+        except Exception:
+            _LOGGER.exception("Unexpected error during Confluo setup")
+            errors["base"] = "unknown"
+            return None, errors
+
+        return data, errors
+
+    async def async_step_user(
+        self,
+        user_input: dict[str, Any] | None = None,
+    ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            data, errors = await self._async_authenticate(
+                homeserver_url=user_input[CONF_HOMESERVER_URL],
+                username=user_input.get(CONF_USERNAME, "").strip(),
+                password=user_input.get(CONF_PASSWORD, ""),
+                access_token=user_input.get(CONF_ACCESS_TOKEN, "").strip(),
+                verify_ssl=bool(user_input.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)),
+            )
+            if data is not None:
+                await self.async_set_unique_id(data[CONF_USER_ID])
+                self._abort_if_unique_id_configured()
+                return self.async_create_entry(
+                    title=f"Confluo ({data[CONF_USER_ID]})",
+                    data=data,
+                )
+
+        defaults = user_input or {}
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_HOMESERVER_URL,
+                    default=defaults.get(CONF_HOMESERVER_URL, DEFAULT_HOMESERVER_URL),
+                ): str,
+                vol.Optional(
+                    CONF_USERNAME,
+                    default=defaults.get(CONF_USERNAME, ""),
+                ): str,
+                vol.Optional(
+                    CONF_PASSWORD,
+                    default="",
+                ): str,
+                vol.Optional(
+                    CONF_ACCESS_TOKEN,
+                    default="",
+                ): str,
+                vol.Optional(
+                    CONF_VERIFY_SSL,
+                    default=defaults.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL),
+                ): bool,
+            }
+        )
+        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+
+    async def async_step_reauth(
+        self,
+        entry_data: Mapping[str, Any],
+    ) -> ConfigFlowResult:
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self,
+        user_input: dict[str, Any] | None = None,
+    ) -> ConfigFlowResult:
+        reauth_entry = self._get_reauth_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            data, errors = await self._async_authenticate(
+                homeserver_url=reauth_entry.data[CONF_HOMESERVER_URL],
+                username=user_input.get(CONF_USERNAME, "").strip(),
+                password=user_input.get(CONF_PASSWORD, ""),
+                access_token=user_input.get(CONF_ACCESS_TOKEN, "").strip(),
+                verify_ssl=bool(reauth_entry.data.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)),
+            )
+            if data is not None:
+                if data[CONF_USER_ID] != reauth_entry.data[CONF_USER_ID]:
+                    errors["base"] = "wrong_account"
+                else:
+                    return self.async_update_reload_and_abort(
+                        reauth_entry,
+                        data_updates=data,
+                    )
+
+        schema = vol.Schema(
+            {
+                vol.Optional(
+                    CONF_USERNAME,
+                    default=reauth_entry.data.get(CONF_USER_ID, ""),
+                ): str,
+                vol.Optional(CONF_PASSWORD, default=""): str,
+                vol.Optional(CONF_ACCESS_TOKEN, default=""): str,
+            }
+        )
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=schema,
+            errors=errors,
+            description_placeholders={
+                "user_id": reauth_entry.data.get(CONF_USER_ID, ""),
+                "homeserver_url": reauth_entry.data.get(CONF_HOMESERVER_URL, ""),
+            },
+        )
+
+    async def async_step_reconfigure(
+        self,
+        user_input: dict[str, Any] | None = None,
+    ) -> ConfigFlowResult:
+        reconf_entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            data, errors = await self._async_authenticate(
+                homeserver_url=user_input[CONF_HOMESERVER_URL],
+                username=user_input.get(CONF_USERNAME, "").strip(),
+                password=user_input.get(CONF_PASSWORD, ""),
+                access_token=user_input.get(CONF_ACCESS_TOKEN, "").strip()
+                or (
+                    ""
+                    if user_input.get(CONF_PASSWORD)
+                    else reconf_entry.data.get(CONF_ACCESS_TOKEN, "")
+                ),
+                verify_ssl=bool(user_input.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)),
+            )
+            if data is not None:
+                if data[CONF_USER_ID] != reconf_entry.data[CONF_USER_ID]:
+                    errors["base"] = "wrong_account"
+                else:
+                    return self.async_update_reload_and_abort(
+                        reconf_entry,
+                        data_updates=data,
+                    )
+
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_HOMESERVER_URL,
+                    default=reconf_entry.data.get(CONF_HOMESERVER_URL, DEFAULT_HOMESERVER_URL),
+                ): str,
+                vol.Optional(CONF_USERNAME, default=""): str,
+                vol.Optional(CONF_PASSWORD, default=""): str,
+                vol.Optional(CONF_ACCESS_TOKEN, default=""): str,
+                vol.Optional(
+                    CONF_VERIFY_SSL,
+                    default=reconf_entry.data.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL),
+                ): bool,
+            }
+        )
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=schema,
+            errors=errors,
+        )
+
+
+class ConfluoOptionsFlow(OptionsFlow):
+    """Handle Confluo integration options."""
+
+    async def async_step_init(
+        self,
+        user_input: dict[str, Any] | None = None,
+    ) -> ConfigFlowResult:
+        if user_input is not None:
+            return self.async_create_entry(title="", data=user_input)
+
+        opts = self.config_entry.options
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_SCAN_INTERVAL,
+                    default=int(opts.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)),
+                ): vol.All(vol.Coerce(int), vol.Range(min=10, max=300)),
+                vol.Required(
+                    CONF_EMIT_EVENTS,
+                    default=bool(opts.get(CONF_EMIT_EVENTS, DEFAULT_EMIT_EVENTS)),
+                ): bool,
+            }
+        )
+        return self.async_show_form(step_id="init", data_schema=schema)

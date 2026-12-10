@@ -1,0 +1,78 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connetti al backend Confluo",
+        "description": "Inserisci l'URL del tuo homeserver Matrix Confluo e accedi con nome utente + password oppure con un access token esistente.",
+        "data": {
+          "homeserver_url": "URL homeserver",
+          "username": "Nome utente",
+          "password": "Password",
+          "access_token": "Access token (opzionale)",
+          "verify_ssl": "Verifica certificato SSL"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Riautentica Confluo",
+        "description": "Il token per {user_id} su {homeserver_url} non è più valido. Accedi di nuovo o incolla un nuovo access token.",
+        "data": {
+          "username": "Nome utente",
+          "password": "Password",
+          "access_token": "Access token (opzionale)"
+        }
+      },
+      "reconfigure": {
+        "title": "Riconfigura backend Confluo",
+        "description": "Aggiorna URL del homeserver, verifica SSL o credenziali.",
+        "data": {
+          "homeserver_url": "URL homeserver",
+          "username": "Nome utente (opzionale)",
+          "password": "Password (opzionale)",
+          "access_token": "Access token (opzionale)",
+          "verify_ssl": "Verifica certificato SSL"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Impossibile raggiungere il homeserver Matrix Confluo.",
+      "invalid_auth": "Nome utente, password o access token non validi.",
+      "missing_credentials": "Inserisci nome utente e password, oppure un access token.",
+      "wrong_account": "Hai effettuato l'accesso con un account Matrix diverso da quello configurato.",
+      "unknown": "Errore imprevisto."
+    },
+    "abort": {
+      "already_configured": "Questo account Confluo è già configurato.",
+      "reauth_successful": "Riautenticazione completata.",
+      "reconfigure_successful": "Configurazione aggiornata."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opzioni Confluo",
+        "data": {
+          "scan_interval": "Intervallo di sincronizzazione (secondi)",
+          "emit_events": "Emetti eventi confluo_message_received ai nuovi messaggi"
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "backend_connected": {
+        "name": "Backend connesso"
+      }
+    },
+    "sensor": {
+      "unread_messages": {
+        "name": "Messaggi non letti"
+      },
+      "active_rooms": {
+        "name": "Chat attive"
+      },
+      "active_bridges": {
+        "name": "Bridge attivi"
+      }
+    }
+  }
+}

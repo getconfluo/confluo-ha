@@ -1,0 +1,16 @@
+# Confluo Synapse Add-on
+
+Self-hosted Matrix homeserver ([Synapse](https://github.com/element-hq/synapse)) pre-configured for **Confluo**, with:
+
+- **Native Sliding Sync (MSC4186)** enabled out of the box.
+- **Private by default**: public registration and federation are disabled unless you turn federation on.
+- **Automatic bridge discovery**: installs a shared `/share/confluo/` coordination folder (`synapse.json` and `appservices/*.yaml`) so companion Confluo bridge add-ons register automatically.
+- **Zero-config SQLite** by default, with optional external PostgreSQL support.
+
+## Setup
+
+1. Set `server_name` (for example your domain `chat.example.com` or `confluo.local`).
+2. Set `admin_user` and `admin_password` so your first Matrix admin account is created automatically on first boot.
+3. Start the add-on.
+4. Install any companion **Confluo Bridge** add-ons you want (WhatsApp, Telegram, Signal, Meta, Instagram, Discord), start them once to generate their registration files, and then restart **Confluo Synapse** so it loads the new bridges.
+5. Point the **Confluo** Android app (via Tailscale Serve or your reverse proxy) and the **Confluo Home Assistant integration** at this homeserver.

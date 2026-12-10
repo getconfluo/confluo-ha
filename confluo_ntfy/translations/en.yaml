@@ -1,0 +1,10 @@
+configuration:
+  base_url:
+    name: Public HTTPS base URL
+    description: External HTTPS URL where ntfy is reachable (e.g. https://ntfy.example.com).
+  behind_proxy:
+    name: Behind reverse proxy
+    description: Trust X-Forwarded-For headers from your reverse proxy or Tailscale Serve.
+  cache_duration:
+    name: Message cache duration
+    description: How long ntfy caches push messages while devices are offline (e.g. 12h).

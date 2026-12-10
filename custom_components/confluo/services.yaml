@@ -1,0 +1,78 @@
+send_message:
+  name: Send message
+  description: Send a message to a Matrix room or bridged chat (WhatsApp, Telegram, Signal, Instagram, Discord, etc.) via Confluo.
+  fields:
+    room_id:
+      name: Room ID
+      description: Matrix room ID (e.g. !abc123:confluo.local). Optional if room_name is provided.
+      example: "!abc123:confluo.local"
+      selector:
+        text:
+    room_name:
+      name: Room name
+      description: Exact display name of the chat (e.g. Family Group). Used when room_id is omitted.
+      example: "Family Group"
+      selector:
+        text:
+    network:
+      name: Network
+      description: Optional network filter when matching by room_name (e.g. whatsapp, telegram, signal, instagram, discord, matrix).
+      example: "whatsapp"
+      selector:
+        text:
+    message:
+      name: Message
+      description: Plain-text message body to send.
+      required: true
+      example: "Front door was left open."
+      selector:
+        text:
+          multiline: true
+    formatted_message:
+      name: Formatted HTML message
+      description: Optional HTML body (org.matrix.custom.html) alongside the plain-text fallback.
+      selector:
+        text:
+          multiline: true
+    msgtype:
+      name: Message type
+      description: Matrix message type (m.text or m.notice).
+      default: "m.text"
+      selector:
+        select:
+          options:
+            - m.text
+            - m.notice
+    config_entry_id:
+      name: Confluo account
+      description: Config entry ID to use when multiple Confluo accounts are configured.
+      selector:
+        text:
+
+list_rooms:
+  name: List rooms
+  description: Return the list of joined Confluo rooms with detected bridge network and unread counts.
+  fields:
+    network:
+      name: Network
+      description: Filter rooms by detected network (e.g. whatsapp, telegram, matrix).
+      example: "whatsapp"
+      selector:
+        text:
+    only_unread:
+      name: Only unread
+      description: Return only rooms with unread messages.
+      default: false
+      selector:
+        boolean:
+    include_bots:
+      name: Include bridge bots
+      description: Include bridge management bot chats in the result.
+      default: false
+      selector:
+        boolean:
+    config_entry_id:
+      name: Confluo account
+      description: Config entry ID to use when multiple Confluo accounts are configured.
+      selector:
+        text:

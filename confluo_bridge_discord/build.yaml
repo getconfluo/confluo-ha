@@ -1,0 +1,3 @@
+build_from:
+  amd64: dock.mau.dev/mautrix/discord:latest
+  aarch64: dock.mau.dev/mautrix/discord:latest
