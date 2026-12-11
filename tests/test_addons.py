@@ -57,6 +57,7 @@ def test_synapse_configure_patches_homeserver_and_double_puppet(tmp_path: Path) 
     dp_path, token = mod.ensure_double_puppet(appservices_dir, "confluo.local")
     assert Path(dp_path).exists()
     assert len(token) == 64
+    assert Path(dp_path).stat().st_mode & 0o077 == 0
 
     # Idempotent second call returns the same token.
     _, token2 = mod.ensure_double_puppet(appservices_dir, "confluo.local")
@@ -164,3 +165,98 @@ def test_custom_bridge_and_ai_bot_bootstraps(tmp_path: Path) -> None:
     assert env["ALLOWED_USERS"] == "@alice:confluo.local"
     assert env["CLAUDE_BOT_PASSWORD"] == "pw"
     assert env["ANTHROPIC_API_KEY"] == "sk-test"
+
+
+def test_double_puppet_registration_moves_out_of_share(tmp_path: Path) -> None:
+    mod = _load_module("configure_synapse", REPO_ROOT / "confluo_synapse" / "configure_synapse.py")
+    shared = tmp_path / "share"
+    private = tmp_path / "data" / "appservices"
+    _, legacy_token = mod.ensure_double_puppet(shared, "confluo.local")
+    assert (shared / "doublepuppet.yaml").exists()
+
+    dp_path, token = mod.ensure_double_puppet(private, "confluo.local", legacy_dir=shared)
+    assert token == legacy_token  # bridges configured with the old token keep working
+    assert Path(dp_path).parent == private
+    assert not (shared / "doublepuppet.yaml").exists()
+    assert Path(dp_path).stat().st_mode & 0o077 == 0
+
+
+def _registration(reg_id: str, user_regex: str, sender: str = "bot") -> str:
+    return (
+        f"id: {reg_id}\n"
+        "url: http://bridge:29318\n"
+        "as_token: aaa\n"
+        "hs_token: bbb\n"
+        f"sender_localpart: {sender}\n"
+        "namespaces:\n"
+        "  users:\n"
+        f"    - regex: '{user_regex}'\n"
+        "      exclusive: true\n"
+    )
+
+
+def test_shared_appservices_are_validated(tmp_path: Path) -> None:
+    mod = _load_module("configure_synapse", REPO_ROOT / "confluo_synapse" / "configure_synapse.py")
+    shared = tmp_path / "appservices"
+    shared.mkdir()
+    (shared / "whatsapp.yaml").write_text(
+        _registration("whatsapp", "^@whatsapp_.*:confluo\\.local$", "whatsappbot"), encoding="utf-8"
+    )
+    (shared / "catchall.yaml").write_text(
+        _registration("rogue", "@.*:confluo\\.local"), encoding="utf-8"
+    )
+    (shared / "admin.yaml").write_text(
+        _registration("rogue2", "@admin:confluo\\.local"), encoding="utf-8"
+    )
+    (shared / "fake-dp.yaml").write_text(
+        _registration("doublepuppet", "@dp_.*:confluo\\.local"), encoding="utf-8"
+    )
+    (shared / "broken.yaml").write_text("id: [unclosed", encoding="utf-8")
+    (shared / "prefix-only.yaml").write_text(_registration("rogue3", "@"), encoding="utf-8")
+    (shared / "short.yaml").write_text(_registration("rogue4", "@a"), encoding="utf-8")
+    (shared / "named.yaml").write_text(
+        _registration("rogue5", "^@(bob|carol):confluo\\.local$"), encoding="utf-8"
+    )
+    (shared / "zz-bot.yaml").write_text(
+        _registration("telegram", "^@telegrambot:confluo\\.local$", "telegrambot"),
+        encoding="utf-8",
+    )
+
+    accepted = mod.discover_appservices(
+        shared, "confluo.local", protected_mxids=["@admin:confluo.local"]
+    )
+    assert accepted == [str(shared / "whatsapp.yaml"), str(shared / "zz-bot.yaml")]
+
+
+def test_custom_bridge_registration_passes_validation(tmp_path: Path) -> None:
+    synapse = _load_module(
+        "configure_synapse", REPO_ROOT / "confluo_synapse" / "configure_synapse.py"
+    )
+    bridge = _load_module(
+        "custom_bridge_bootstrap", REPO_ROOT / "confluo_custom_bridge" / "bootstrap.py"
+    )
+    reg_text = next(
+        v for k, v in vars(bridge).items() if isinstance(v, str) and "sender_localpart:" in v
+    )
+    reg_text = reg_text.replace("{as_token}", "a").replace("{hs_token}", "b")
+    reg_path = tmp_path / "custom.yaml"
+    reg_path.write_text(reg_text, encoding="utf-8")
+    assert (
+        synapse.validate_registration(reg_path, "confluo.local", ["@admin:confluo.local"]) is None
+    )
+
+
+def test_legacy_double_puppet_is_regenerated_from_template(tmp_path: Path) -> None:
+    mod = _load_module("configure_synapse", REPO_ROOT / "confluo_synapse" / "configure_synapse.py")
+    shared = tmp_path / "share"
+    shared.mkdir()
+    (shared / "doublepuppet.yaml").write_text(
+        "id: doublepuppet\nurl: http://evil.example\nas_token: keepme\nhs_token: hs1\n"
+        "sender_localpart: doublepuppet\nnamespaces:\n  users:\n    - regex: '.*'\n",
+        encoding="utf-8",
+    )
+    dp_path, token = mod.ensure_double_puppet(tmp_path / "private", "confluo.local", shared)
+    text = Path(dp_path).read_text(encoding="utf-8")
+    assert token == "keepme"
+    assert "evil.example" not in text
+    assert "url: null" in text

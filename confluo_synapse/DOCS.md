@@ -4,7 +4,7 @@ Self-hosted Matrix homeserver ([Synapse](https://github.com/element-hq/synapse))
 
 - **Native Sliding Sync (MSC4186)** enabled out of the box.
 - **Private by default**: public registration and federation are disabled unless you turn federation on.
-- **Automatic bridge discovery**: installs a shared `/share/confluo/` coordination folder (`synapse.json` and `appservices/*.yaml`) so companion Confluo bridge add-ons register automatically.
+- **Automatic bridge discovery**: installs a shared `/share/confluo/` coordination folder (`synapse.json` and `appservices/*.yaml`) so companion Confluo bridge add-ons register automatically. Only bridge-shaped registrations are loaded from that folder (a user namespace covering regular users is rejected), and the double-puppet registration stays private in the add-on's `/data`. Keep in mind that `synapse.json` holds the double-puppet token the bridges need: only install add-ons you trust with access to `/share`.
 - **Zero-config SQLite** by default, with optional external PostgreSQL support.
 
 ## Setup

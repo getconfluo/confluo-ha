@@ -17,6 +17,8 @@ SHARE_DIR = Path(os.environ.get("CONFLUO_SHARE_DIR", "/share/confluo"))
 OPTIONS_PATH = DATA_DIR / "options.json"
 HOMESERVER_PATH = DATA_DIR / "homeserver.yaml"
 APPSERVICES_DIR = SHARE_DIR / "appservices"
+# Registrations that only Synapse needs (the double-puppet one) stay in the add-on's private /data.
+PRIVATE_APPSERVICES_DIR = DATA_DIR / "appservices"
 SYNAPSE_INFO_PATH = SHARE_DIR / "synapse.json"
 
 
@@ -26,20 +28,27 @@ def load_options(path: Path = OPTIONS_PATH) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def ensure_double_puppet(appservices_dir: Path, domain: str) -> tuple[str, str]:
-    """Create doublepuppet.yaml in the shared appservices directory if missing."""
-    appservices_dir.mkdir(parents=True, exist_ok=True)
-    dp_path = appservices_dir / "doublepuppet.yaml"
-    if dp_path.exists():
-        content = dp_path.read_text(encoding="utf-8")
-        match = re.search(r"^as_token:\s*(\S+)", content, re.MULTILINE)
-        if match:
-            return str(dp_path), match.group(1)
+def _restrict(path: Path, mode: int) -> None:
+    """chmod, and hand the path to the uid Synapse runs as (start.py drops root to UID:GID)."""
+    os.chmod(path, mode)
+    if os.geteuid() == 0:
+        uid = int(os.environ.get("UID", "991"))
+        gid = int(os.environ.get("GID", "991"))
+        os.chown(path, uid, gid)
 
-    as_tok = secrets.token_hex(32)
-    hs_tok = secrets.token_hex(32)
+
+def _write_private(path: Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _restrict(path.parent, 0o700)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(content)
+    _restrict(path, 0o600)
+
+
+def _double_puppet_yaml(domain: str, as_tok: str, hs_tok: str) -> str:
     escaped_domain = re.escape(domain)
-    dp_content = (
+    return (
         "id: doublepuppet\n"
         "url: null\n"
         f"as_token: {as_tok}\n"
@@ -51,7 +60,33 @@ def ensure_double_puppet(appservices_dir: Path, domain: str) -> tuple[str, str]:
         f"    - regex: '@.*:{escaped_domain}'\n"
         "      exclusive: false\n"
     )
-    dp_path.write_text(dp_content, encoding="utf-8")
+
+
+_TOKEN_RE = re.compile(r"^(as_token|hs_token):\s*([A-Za-z0-9_-]+)\s*$", re.MULTILINE)
+
+
+def ensure_double_puppet(
+    appservices_dir: Path, domain: str, legacy_dir: Path | None = None
+) -> tuple[str, str]:
+    """Create doublepuppet.yaml in the private appservices directory if missing.
+
+    Older versions wrote it to the shared folder; it is moved here (keeping its token, so bridges
+    already configured keep working) and the shared copy is removed.
+    """
+    dp_path = appservices_dir / "doublepuppet.yaml"
+    legacy_path = legacy_dir / "doublepuppet.yaml" if legacy_dir else None
+    sources = [p for p in (dp_path, legacy_path) if p is not None and p.exists()]
+    tokens: dict[str, str] = {}
+    if sources:
+        # Keep only the tokens (bridges already use as_token); everything else is regenerated
+        # from the template, so a tampered legacy file cannot smuggle in its url or namespaces.
+        tokens = dict(_TOKEN_RE.findall(sources[0].read_text(encoding="utf-8")))
+    if legacy_path is not None and legacy_path.exists():
+        legacy_path.unlink()
+
+    as_tok = tokens.get("as_token") or secrets.token_hex(32)
+    hs_tok = tokens.get("hs_token") or secrets.token_hex(32)
+    _write_private(dp_path, _double_puppet_yaml(domain, as_tok, hs_tok))
     return str(dp_path), as_tok
 
 
@@ -187,10 +222,77 @@ def patch_homeserver_yaml(
     return text
 
 
-def discover_appservices(appservices_dir: Path) -> list[str]:
+# A bridge's users namespace is either its ghosts (`@prefix_...`) or its bot (`@namebot:...`).
+_BRIDGE_USER_REGEX = re.compile(r"^\^?@(?:[a-z0-9.=-]+_|[a-z0-9._=-]*bot(?=:|\\:))")
+
+
+def validate_registration(path: Path, domain: str, protected_mxids: list[str]) -> str | None:
+    """Return why a shared appservice registration must not be loaded, or None if it is safe.
+
+    Anything with write access to the shared folder can drop a registration there, so only
+    bridge-shaped registrations are accepted: their user namespace must not cover real users.
+    """
+    import yaml  # PyYAML ships with Synapse
+
+    try:
+        reg = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError) as exc:
+        return f"unreadable ({exc.__class__.__name__})"
+    if not isinstance(reg, dict):
+        return "not a mapping"
+    reg_id = str(reg.get("id") or "")
+    if not reg_id or reg_id == "doublepuppet":
+        return "missing or reserved id"
+    if not reg.get("as_token") or not reg.get("hs_token"):
+        return "missing tokens"
+    sender = str(reg.get("sender_localpart") or "")
+    if not sender or f"@{sender}:{domain}" in protected_mxids:
+        return "invalid sender_localpart"
+    namespaces = reg.get("namespaces") or {}
+    if not isinstance(namespaces, dict):
+        return "invalid namespaces"
+    probes = [*protected_mxids, f"@alice:{domain}", f"@{secrets.token_hex(6)}:{domain}"]
+    for kind in ("users", "aliases", "rooms"):
+        entries = namespaces.get(kind) or []
+        if not isinstance(entries, list):
+            return f"invalid {kind} namespace"
+        for entry in entries:
+            regex = entry.get("regex") if isinstance(entry, dict) else None
+            if not isinstance(regex, str) or not regex:
+                return f"invalid {kind} namespace"
+            try:
+                compiled = re.compile(regex)
+            except re.error:
+                return f"invalid {kind} regex"
+            if kind != "users":
+                continue
+            # Synapse uses re.match (anchored at the start only), so mirror it exactly.
+            if any(compiled.match(mxid) for mxid in probes):
+                return "user namespace covers regular users"
+            if not _BRIDGE_USER_REGEX.match(regex):
+                return "user namespace is not bridge-shaped (@<prefix>_... or @<name>bot:...)"
+    return None
+
+
+def discover_appservices(
+    appservices_dir: Path, domain: str = "", protected_mxids: list[str] | None = None
+) -> list[str]:
     if not appservices_dir.exists():
         return []
-    return [str(p) for p in sorted(appservices_dir.glob("*.yaml")) if p.is_file()]
+    accepted: list[str] = []
+    for path in sorted(appservices_dir.glob("*.yaml")):
+        if not path.is_file():
+            continue
+        if domain:
+            reason = validate_registration(path, domain, protected_mxids or [])
+            if reason:
+                print(
+                    f"[confluo-synapse] Ignoring appservice registration {path.name}: {reason}.",
+                    flush=True,
+                )
+                continue
+        accepted.append(str(path))
+    return accepted
 
 
 def write_synapse_info(
@@ -235,8 +337,15 @@ def main() -> int:
         env["SYNAPSE_DATA_DIR"] = str(DATA_DIR)
         subprocess.run(["/start.py", "generate"], check=True, env=env)
 
-    _, dp_token = ensure_double_puppet(APPSERVICES_DIR, server_name)
-    appservices = discover_appservices(APPSERVICES_DIR)
+    dp_path, dp_token = ensure_double_puppet(
+        PRIVATE_APPSERVICES_DIR, server_name, legacy_dir=APPSERVICES_DIR
+    )
+    appservices = [
+        dp_path,
+        *discover_appservices(
+            APPSERVICES_DIR, server_name, protected_mxids=[f"@{admin_user}:{server_name}"]
+        ),
+    ]
 
     patched = patch_homeserver_yaml(
         HOMESERVER_PATH.read_text(encoding="utf-8"),
@@ -260,7 +369,7 @@ def main() -> int:
     )
     print(
         f"[confluo-synapse] Configured for {server_name} with "
-        f"{len(appservices)} appservice(s) registered.",
+        f"{len(appservices) - 1} bridge appservice(s) registered.",
         flush=True,
     )
     return 0

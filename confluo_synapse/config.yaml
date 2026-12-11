@@ -1,5 +1,5 @@
 name: Confluo Synapse
-version: "0.1.0"
+version: "0.1.1"
 slug: confluo_synapse
 description: Self-hosted Matrix homeserver (Synapse with native Sliding Sync MSC4186) for Confluo.
 url: https://github.com/getconfluo/confluo-ha/tree/main/confluo_synapse
