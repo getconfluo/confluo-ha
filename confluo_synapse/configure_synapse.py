@@ -141,6 +141,28 @@ def patch_homeserver_yaml(
         else:
             text += "\nexperimental_features:\n  msc4186_enabled: true\n"
 
+    for key, block in (
+        (
+            "rc_message",
+            "rc_message:\n  per_second: 50\n  burst_count: 500\n",
+        ),
+        (
+            "rc_joins",
+            "rc_joins:\n  local:\n    per_second: 50\n    burst_count: 500\n"
+            "  remote:\n    per_second: 5\n    burst_count: 50\n",
+        ),
+        (
+            "rc_room_creation",
+            "rc_room_creation:\n  per_second: 50\n  burst_count: 500\n",
+        ),
+        (
+            "rc_presence",
+            "rc_presence:\n  per_user:\n    per_second: 50\n    burst_count: 500\n",
+        ),
+    ):
+        if not re.search(rf"^{key}:\s*", text, re.MULTILINE):
+            text += "\n" + block
+
     if appservice_files:
         rendered_block = "app_service_config_files:\n" + "".join(
             f"  - {p}\n" for p in sorted(set(appservice_files))
