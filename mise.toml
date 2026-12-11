@@ -1,0 +1,7 @@
+[tasks.check]
+description = "Run ruff lint, format check, and pytest"
+run = """
+uv run --isolated --python 3.13 --with-requirements requirements_test.txt ruff check .
+uv run --isolated --python 3.13 --with-requirements requirements_test.txt ruff format --check .
+uv run --isolated --python 3.13 --with-requirements requirements_test.txt pytest -q
+"""
