@@ -44,7 +44,6 @@ jobs:
           - confluo_bridge_discord
           - confluo_custom_bridge
           - confluo_ai_bot
-          - confluo_ntfy
     steps:
       - uses: actions/checkout@v4
       - uses: frenck/action-addon-linter@v2

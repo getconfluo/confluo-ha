@@ -19,7 +19,6 @@ ADDON_DIRS = [
     "confluo_bridge_discord",
     "confluo_custom_bridge",
     "confluo_ai_bot",
-    "confluo_ntfy",
 ]
 
 

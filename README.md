@@ -4,7 +4,7 @@ Run the [Confluo](https://github.com/baldarn/confluo) self-hosted Matrix backend
 
 | Component | What it does | Install |
 | --- | --- | --- |
-| **Confluo Add-ons** | Modular add-ons for Home Assistant OS / Supervised: **Confluo Synapse** (core Matrix homeserver with native Sliding Sync MSC4186), optional **Mautrix bridges** (WhatsApp, Telegram, Signal, Messenger, Instagram, Discord), and **ntfy** for UnifiedPush notifications. | Add this repository to the HA Add-on Store |
+| **Confluo Add-ons** | Modular add-ons for Home Assistant OS / Supervised: **Confluo Synapse** (core Matrix homeserver with native Sliding Sync MSC4186), optional **Mautrix bridges** (WhatsApp, Telegram, Signal, Messenger, Instagram, Discord), custom marketplace bridges, and AI assistants. | Add this repository to the HA Add-on Store |
 | **Confluo Integration** | Connects Home Assistant to any Confluo Matrix backend (the add-on or an external server). Exposes connectivity, unread counts by network, active rooms/bridges sensors, `confluo.send_message` & `confluo.list_rooms` actions, and `confluo_message_received` events. | HACS custom repository |
 
 ## Add-ons
@@ -22,7 +22,6 @@ Run the [Confluo](https://github.com/baldarn/confluo) self-hosted Matrix backend
    - **Confluo Bridge: Discord** (`confluo_bridge_discord`)
    - **Confluo Bridge: Custom Portals** (`confluo_custom_bridge`) — Subito.it, Vinted, eBay, Wallapop, Airbnb
    - **Confluo AI Assistants** (`confluo_ai_bot`) — `@claudebot`, `@chatgptbot`, `@grokbot`, `@musebot`
-   - **Confluo ntfy Push** (`confluo_ntfy`) — optional UnifiedPush + Matrix push gateway
 4. Start each bridge add-on once so it writes its Matrix registration into `/share/confluo/appservices/`, then **restart Confluo Synapse** to load the newly registered bridges.
 5. Open the **Confluo** app, sign in to your homeserver, and pair each bridge from **Add Account & Bridges**.
 
