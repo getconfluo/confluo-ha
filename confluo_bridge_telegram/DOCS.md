@@ -2,9 +2,21 @@
 
 Connects your **Telegram** account to **Confluo** via Mautrix.
 
-## Telegram API credentials
+## Telegram API credentials (step by step)
 
-Create an app at <https://my.telegram.org/apps> and enter `api_id` and `api_hash` in the add-on configuration before starting it.
+Telegram requires each self-hosted bridge to use its own free API application (one-time setup, ~1 minute):
+
+1. Open <https://my.telegram.org/apps> in a browser.
+2. Enter your Telegram phone number with country code (e.g. `+39...`) and click **Next**.
+3. Open the Telegram app on your phone or desktop, copy the confirmation code sent by **Telegram**, and paste it in the browser.
+4. Click **API development tools**.
+5. Fill in **Create new application**:
+   - **App title**: any name (e.g. `Confluo`).
+   - **Short name**: short alphanumeric name without spaces (e.g. `confluo`).
+   - **URL**: leave blank.
+   - **Platform**: select **Desktop**.
+   - Click **Create application**. *(If Telegram returns a generic `ERROR`, temporarily disable any VPN or ad-blocker and try again.)*
+6. Copy **App api_id** (a number) and **App api_hash** (a hex string) into this add-on's **Configuration** tab, save, and start the add-on.
 
 ## Setup
 

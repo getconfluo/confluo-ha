@@ -185,6 +185,25 @@ def main() -> int:
         )
         return 1
 
+    telegram_api_id = str(opts.get("api_id") or "").strip()
+    telegram_api_hash = str(opts.get("api_hash") or "").strip()
+    if BRIDGE_SLUG == "confluo_bridge_telegram" and (
+        not telegram_api_id
+        or not telegram_api_id.isascii()
+        or not telegram_api_id.isdigit()
+        or not telegram_api_hash
+        or any(c.isspace() for c in telegram_api_hash)
+    ):
+        print(
+            f"[{BRIDGE_SLUG}] Missing or invalid Telegram API credentials. "
+            "Create a free app at https://my.telegram.org/apps (API development tools -> "
+            "Create application -> Platform: Desktop), copy App api_id and App api_hash "
+            "into this add-on's Configuration tab, and restart the add-on.",
+            file=sys.stderr,
+            flush=True,
+        )
+        return 1
+
     if not admin_mxid:
         admin_mxid = f"@admin:{domain}"
 
@@ -208,8 +227,8 @@ def main() -> int:
         bridge_hostname=socket.gethostname(),
         bridge_port=BRIDGE_PORT,
         double_puppet_token=dp_token,
-        telegram_api_id=str(opts.get("api_id") or "").strip(),
-        telegram_api_hash=str(opts.get("api_hash") or "").strip(),
+        telegram_api_id=telegram_api_id,
+        telegram_api_hash=telegram_api_hash,
     )
     CONFIG_PATH.write_text(patched, encoding="utf-8")
 

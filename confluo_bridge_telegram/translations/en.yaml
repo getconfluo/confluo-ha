@@ -10,7 +10,7 @@ configuration:
     description: Matrix user ID granted bridge admin permissions (e.g. @admin:confluo.local).
   api_id:
     name: Telegram API ID
-    description: Obtained from https://my.telegram.org/apps.
+    description: Numeric App api_id from https://my.telegram.org/apps (API development tools -> Create application -> Platform: Desktop).
   api_hash:
     name: Telegram API Hash
-    description: Obtained from https://my.telegram.org/apps.
+    description: Hex App api_hash from https://my.telegram.org/apps (API development tools -> Create application -> Platform: Desktop).
