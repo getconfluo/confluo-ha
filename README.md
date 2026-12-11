@@ -1,5 +1,8 @@
 # Confluo for Home Assistant
 
+> [!CAUTION]
+> **Confluo is in alpha.** Expect rough edges, especially when installing on setups we haven't tried yet. If something goes wrong, please [open an issue](https://github.com/getconfluo/confluo/issues) with what you ran and what you saw, or send a pull request. Every report helps make Confluo install flawlessly for everyone.
+
 Run the [Confluo](https://github.com/getconfluo/confluo) self-hosted Matrix backend directly on Home Assistant OS / Supervised, and connect Home Assistant automations to all your bridged chats (WhatsApp, Telegram, Signal, Messenger, Instagram, Discord, Matrix, and more).
 
 | Component | What it does | Install |
