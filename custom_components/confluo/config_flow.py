@@ -10,6 +10,12 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResu
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.selector import (
+    SelectOptionDict,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
+)
 import voluptuous as vol
 
 from .api import ConfluoApiError, ConfluoAuthError, ConfluoClient, ConfluoConnectionError
@@ -19,6 +25,7 @@ from .const import (
     CONF_DEVICE_ID,
     CONF_EMIT_EVENTS,
     CONF_HOMESERVER_URL,
+    CONF_NOTIFY_ROOMS,
     CONF_SCAN_INTERVAL,
     CONF_USER_ID,
     CONF_VERIFY_SSL,
@@ -28,6 +35,7 @@ from .const import (
     DEFAULT_VERIFY_SSL,
     DOMAIN,
 )
+from .sensor import NETWORK_DISPLAY_NAMES
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -253,16 +261,70 @@ class ConfluoConfigFlow(ConfigFlow, domain=DOMAIN):
 class ConfluoOptionsFlow(OptionsFlow):
     """Handle Confluo integration options."""
 
+    def _build_room_options(self) -> list[SelectOptionDict]:
+        coordinator = (self.hass.data.get(DOMAIN) or {}).get(self.config_entry.entry_id)
+        options: list[SelectOptionDict] = []
+        seen: set[str] = set()
+
+        if coordinator is not None and coordinator.data is not None:
+            rooms = sorted(
+                (r for r in coordinator.data.rooms.values() if not r.is_bridge_bot),
+                key=lambda r: (r.name.casefold(), r.network),
+            )
+            for room in rooms:
+                net_label = NETWORK_DISPLAY_NAMES.get(room.network, room.network.title())
+                options.append(
+                    SelectOptionDict(
+                        value=room.room_id,
+                        label=f"{room.name} ({net_label})",
+                    )
+                )
+                seen.add(room.room_id)
+
+        # Preserve any previously saved values not currently in the synced list.
+        saved_default = str(self.config_entry.options.get(CONF_DEFAULT_ROOM, "") or "").strip()
+        if saved_default and saved_default not in seen:
+            options.append(SelectOptionDict(value=saved_default, label=saved_default))
+            seen.add(saved_default)
+        for saved in self.config_entry.options.get(CONF_NOTIFY_ROOMS) or []:
+            val = str(saved).strip()
+            if val and val not in seen:
+                options.append(SelectOptionDict(value=val, label=val))
+                seen.add(val)
+
+        return options
+
     async def async_step_init(
         self,
         user_input: dict[str, Any] | None = None,
     ) -> ConfigFlowResult:
         if user_input is not None:
             data = dict(user_input)
-            data.setdefault(CONF_DEFAULT_ROOM, "")
+            data[CONF_DEFAULT_ROOM] = str(data.get(CONF_DEFAULT_ROOM) or "").strip()
+            raw_notify = data.get(CONF_NOTIFY_ROOMS) or []
+            data[CONF_NOTIFY_ROOMS] = [str(r).strip() for r in raw_notify if str(r).strip()]
             return self.async_create_entry(title="", data=data)
 
         opts = self.config_entry.options
+        room_options = self._build_room_options()
+        room_single_selector = SelectSelector(
+            SelectSelectorConfig(
+                options=room_options,
+                mode=SelectSelectorMode.DROPDOWN,
+                custom_value=True,
+                sort=True,
+            )
+        )
+        room_multi_selector = SelectSelector(
+            SelectSelectorConfig(
+                options=room_options,
+                mode=SelectSelectorMode.DROPDOWN,
+                multiple=True,
+                custom_value=True,
+                sort=True,
+            )
+        )
+
         schema = vol.Schema(
             {
                 vol.Required(
@@ -276,7 +338,11 @@ class ConfluoOptionsFlow(OptionsFlow):
                 vol.Optional(
                     CONF_DEFAULT_ROOM,
                     description={"suggested_value": str(opts.get(CONF_DEFAULT_ROOM, "") or "")},
-                ): str,
+                ): room_single_selector,
+                vol.Optional(
+                    CONF_NOTIFY_ROOMS,
+                    default=list(opts.get(CONF_NOTIFY_ROOMS) or []),
+                ): room_multi_selector,
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema)

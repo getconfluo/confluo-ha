@@ -23,6 +23,7 @@ from .api import (
 from .const import (
     CONF_DEFAULT_ROOM,
     CONF_EMIT_EVENTS,
+    CONF_NOTIFY_ROOMS,
     CONF_SCAN_INTERVAL,
     CONF_USER_ID,
     DEFAULT_EMIT_EVENTS,
@@ -85,6 +86,11 @@ class ConfluoCoordinator(DataUpdateCoordinator[ConfluoData]):
     @property
     def default_room(self) -> str:
         return str(self.config_entry.options.get(CONF_DEFAULT_ROOM, "") or "").strip()
+
+    @property
+    def notify_rooms(self) -> list[str]:
+        raw = self.config_entry.options.get(CONF_NOTIFY_ROOMS) or []
+        return [str(item).strip() for item in raw if str(item).strip()]
 
     def _merge_room_update(self, room_id: str, room_data: dict[str, Any]) -> RoomSummary:
         room = self._rooms.get(room_id)

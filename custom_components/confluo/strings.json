@@ -53,7 +53,8 @@
         "data": {
           "scan_interval": "Sync interval (seconds)",
           "emit_events": "Fire confluo_message_received events on new messages",
-          "default_room": "Default room for notify entity (room ID or exact room name)"
+          "default_room": "Default chat for notify entity",
+          "notify_rooms": "Additional chats with dedicated notify entities"
         }
       }
     }

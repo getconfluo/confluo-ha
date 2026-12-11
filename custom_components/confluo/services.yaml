@@ -10,7 +10,7 @@ send_message:
         text:
     room_name:
       name: Room name
-      description: Exact display name of the chat (e.g. Family Group). Used when room_id is omitted.
+      description: Chat display name (supports exact, partial, and fuzzy matching, e.g. "Family" or "Famly"). Used when room_id is omitted.
       example: "Family Group"
       selector:
         text:
@@ -189,6 +189,12 @@ list_rooms:
       name: Network
       description: Filter rooms by detected network (e.g. whatsapp, telegram, matrix).
       example: "whatsapp"
+      selector:
+        text:
+    search:
+      name: Search
+      description: Optional fuzzy search query to filter rooms by name.
+      example: "family"
       selector:
         text:
     only_unread:

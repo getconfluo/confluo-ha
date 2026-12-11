@@ -16,9 +16,11 @@ from custom_components.confluo.const import (
     ATTR_NETWORK,
     ATTR_ONLY_UNREAD,
     ATTR_ROOM_NAME,
+    ATTR_SEARCH,
     CONF_ACCESS_TOKEN,
     CONF_DEFAULT_ROOM,
     CONF_HOMESERVER_URL,
+    CONF_NOTIFY_ROOMS,
     CONF_USER_ID,
     CONF_VERIFY_SSL,
     DOMAIN,
@@ -109,7 +111,10 @@ async def test_setup_entities_services_and_events(hass: HomeAssistant) -> None:
             CONF_ACCESS_TOKEN: "syt_tok",
             CONF_VERIFY_SSL: True,
         },
-        options={CONF_DEFAULT_ROOM: "Family Group"},
+        options={
+            CONF_DEFAULT_ROOM: "!wa1:example.com",
+            CONF_NOTIFY_ROOMS: ["!tg1:example.com"],
+        },
     )
     entry.add_to_hass(hass)
 
@@ -211,12 +216,12 @@ async def test_setup_entities_services_and_events(hass: HomeAssistant) -> None:
         assert conn_state.state == "on"
         assert conn_state.attributes["sliding_sync_supported"] is True
 
-        # Service: confluo.send_message by room_name + network.
+        # Service: confluo.send_message by fuzzy room_name (typo tolerance) + network.
         resp = await hass.services.async_call(
             DOMAIN,
             SERVICE_SEND_MESSAGE,
             {
-                ATTR_ROOM_NAME: "Family Group",
+                ATTR_ROOM_NAME: "Famly Grp",
                 ATTR_NETWORK: "whatsapp",
                 ATTR_MESSAGE: "Dinner is ready!",
             },
@@ -231,11 +236,11 @@ async def test_setup_entities_services_and_events(hass: HomeAssistant) -> None:
             formatted_body=None,
         )
 
-        # Service: confluo.list_rooms with filters.
+        # Service: confluo.list_rooms with fuzzy search.
         listed = await hass.services.async_call(
             DOMAIN,
             SERVICE_LIST_ROOMS,
-            {ATTR_NETWORK: "whatsapp", ATTR_ONLY_UNREAD: True},
+            {ATTR_SEARCH: "famly", ATTR_ONLY_UNREAD: True},
             blocking=True,
             return_response=True,
         )
@@ -311,7 +316,17 @@ async def test_setup_entities_services_and_events(hass: HomeAssistant) -> None:
             },
             blocking=True,
         )
-        assert send_mock.await_count == 2
+        # Dedicated per-room notify entity created from notify_rooms option.
+        await hass.services.async_call(
+            "notify",
+            "send_message",
+            {
+                "entity_id": "notify.confluo_alice_example_com_notify_dev_chat_telegram",
+                "message": "Deploy OK",
+            },
+            blocking=True,
+        )
+        assert send_mock.await_count == 3
 
         # Second sync fires confluo_message_received event and updates last_message sensor.
         received: list[Event] = []

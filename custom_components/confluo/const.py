@@ -20,6 +20,7 @@ CONF_VERIFY_SSL = "verify_ssl"
 CONF_SCAN_INTERVAL = "scan_interval"
 CONF_EMIT_EVENTS = "emit_events"
 CONF_DEFAULT_ROOM = "default_room"
+CONF_NOTIFY_ROOMS = "notify_rooms"
 
 DEFAULT_HOMESERVER_URL = "http://local-confluo-synapse:8008"
 DEFAULT_VERIFY_SSL = True
@@ -47,6 +48,7 @@ ATTR_EVENT_ID = "event_id"
 ATTR_EMOJI = "emoji"
 ATTR_ONLY_UNREAD = "only_unread"
 ATTR_INCLUDE_BOTS = "include_bots"
+ATTR_SEARCH = "search"
 ATTR_CONFIG_ENTRY_ID = "config_entry_id"
 
 # Prefix / exact localpart heuristics aligned with Confluo Android's BridgeNetworkDetector.
